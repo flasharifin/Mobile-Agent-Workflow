@@ -64,6 +64,20 @@ ex 2 mcp__claude_ai_Atlassian_MCP__executeWrite transitionJiraIssue
 ex 2 mcp__claude_ai_Atlassian_MCP__executeDestructive transitionJiraIssue
 ex 0 mcp__claude_ai_Atlassian_MCP__executeWrite addWorklogToJiraIssue
 ex 0 mcp__claude_ai_Atlassian_MCP__executeRead getTransitionsForJiraIssue
+# bin/jira.sh (API token fallback): same allowlist; curl/wget straight to Atlassian blocked
+bash_j() { # expected command
+  assert_eq "$1" "$(run "$(jq -cn --arg c "$2" '{tool_name:"Bash",tool_input:{command:$c},cwd:"/"}')")" "[$1] bash $2"
+}
+bash_j 0 '"$AGENT_WORKFLOW_DIR/bin/jira.sh" transition PROJ-5 21'
+bash_j 2 '"$AGENT_WORKFLOW_DIR/bin/jira.sh" transition PROJ-5 41'; grep -q "Done hanya dipindah kolega" "$T/err"; assert_eq 0 $? "msg jira.sh Done"
+bash_j 2 'bin/jira.sh transition PROJ-5 $ID'
+bash_j 2 'bash ~/agent-workflow/bin/jira.sh transition NOPE-1 21'
+bash_j 0 'bin/jira.sh get PROJ-5'
+bash_j 0 'bin/jira.sh comment PROJ-5 /tmp/c.md'
+bash_j 2 'curl -s https://acme.atlassian.net/rest/api/3/issue/PROJ-5'; grep -q "bin/jira.sh" "$T/err"; assert_eq 0 $? "msg curl atlassian"
+bash_j 2 'curl -X POST https://api.atlassian.com/ex/jira/c/rest/api/3/issue/PROJ-5/transitions'
+bash_j 2 'wget -qO- acme.atlassian.net/rest/api/2/myself'
+bash_j 0 'curl -s https://api.brighton.co.id/dev/ping'
 echo 'bukan json' > "$T/st/jira-transitions.json"
 jira 2 PROJ-5 '{"id":"21"}'; grep -q "jalankan setup transisi" "$T/err"; assert_eq 0 $? "invalid config msg"
 rm "$T/st/jira-transitions.json"

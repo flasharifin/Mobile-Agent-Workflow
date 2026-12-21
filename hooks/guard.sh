@@ -414,6 +414,8 @@ check_Bash() {
         gh) check_ticket_cli gh "${w[@]:$((i+1))}";;
         glab) check_ticket_cli glab "${w[@]:$((i+1))}"; [ -n "$AUDIT" ] && check_forge "${w[@]:$((i+1))}";;
         rm) [ $i -eq $gsub ] || check_rm "${w[@]:$((i+1))}";;
+        jira.sh) check_jira_sh "${w[@]:$((i+1))}";;
+        curl|wget) check_net "${w[@]:$((i+1))}";;
         ANDROID_SERIAL=*) es=${w[$i]#*=};;
         adb|xcrun|android|maestro) dev=1; check_device "$c" "$es" "${w[@]:$((i+1))}";;
         ios-ui.sh) dev=1;;
@@ -517,6 +519,28 @@ check_jira() {
     '[.[$p].names // {} | to_entries[] | select((.value | ascii_downcase) == ($s | ascii_downcase)) | .key][0] // "status:" + $s' "$cfg" 2>/dev/null)
   "$JQ" -e --arg p "$proj" --arg i "$id" '.[$p].allow // [] | map(tostring) | index($i) != null' "$cfg" >/dev/null 2>&1 ||
     block "transisi id '$id' untuk $proj tidak diizinkan. Done hanya dipindah kolega; pindahkan hanya ke status yang ada di daftar allow."
+}
+
+# bin/jira.sh (Jira REST with an API token): transitions go through check_jira's allowlist; writes blocked in audit mode
+check_jira_sh() { # args after jira.sh
+  case ${1:-} in
+    comment|transition) [ -z "$AUDIT" ] || audit_block "jira.sh $1";;
+  esac
+  [ "${1:-}" = transition ] || return 0
+  local input  # check_jira reads $input
+  input=$("$JQ" -cn --arg k "${2:-}" --arg i "${3:-}" '{tool_input:{issueIdOrKey:$k,transition:{id:$i}}}')
+  check_jira
+}
+
+# curl/wget straight to Atlassian would skip the transition allowlist and audit mode: only via bin/jira.sh
+# shortcut: other HTTP clients (python, node) are not caught; upgrade if agents start using them for Jira
+check_net() {
+  local a
+  for a in "$@"; do
+    case $a in *atlassian.net*|*api.atlassian.com*)
+      block "akses Jira langsung lewat curl/wget tidak diizinkan; pakai \$AGENT_WORKFLOW_DIR/bin/jira.sh (rules.md, Platform tiket).";;
+    esac
+  done
 }
 
 input=$(cat)

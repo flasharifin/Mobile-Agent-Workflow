@@ -78,6 +78,12 @@ tool_check 0 mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql '{"jql":"x"}'
 for t in addOrEditJiraIssueComment createJiraIssue editJiraIssue transitionJiraIssue executeWrite executeDestructive updateConfluenceContent; do
   tool_check 2 "mcp__claude_ai_Atlassian_MCP__$t" '{"issueIdOrKey":"PROJ-1"}'
 done
+for c in 'bin/jira.sh comment PROJ-1 /tmp/c.md' 'bin/jira.sh transition PROJ-1 21'; do
+  check 2 "$c"
+done
+for c in 'bin/jira.sh get PROJ-1' 'bin/jira.sh search "project = PROJ"'; do
+  check 0 "$c"
+done
 for t in getJiraIssue listJiraIssueComments searchJiraIssuesUsingJql executeRead discover; do
   tool_check 0 "mcp__claude_ai_Atlassian_MCP__$t" '{"issueIdOrKey":"PROJ-1"}'
 done

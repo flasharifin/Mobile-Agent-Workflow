@@ -16,6 +16,7 @@ Agen memanggilnya sebagai `$AGENT_WORKFLOW_DIR/bin/<skrip>`. Kamu juga boleh men
 | `device-preempt.sh` | Ambil alih device yang dikunci agen lain, hanya setelah kamu setuju: `info` (siapa, berapa lama, sedang diuji?), `take` (hentikan proses uji di device itu, tulis catatan untuk pemegang lama, pindahkan kunci) | `bin/device-preempt.sh info android:<serial>` |
 | `uat-watch.sh` | Pantau log app selama slot UAT di HP fisik: catat semua baris dan crash, lepas kunci `human-<KODE>` setelah 3 menit tanpa log; exit 3 = paket Android tidak ketemu atau proses log berhenti (`end=error`), kunci tidak disentuh | `bin/uat-watch.sh android:<serial> <package> human-<KODE> <outdir>` |
 | `audit-mode.sh` | Nyalakan/matikan mode hanya-baca untuk `/audit-issue` | `AGENT_LOCK_PID=$PPID bin/audit-mode.sh status` |
+| `jira.sh` | Cadangan Jira lewat API token saat MCP Atlassian kena 429: `get`, `comments`, `transitions`, `search`, `comment`, `transition` (id dicek guard). Token di Keychain `jira-api-token`, site + email di `~/.agent-workflow/jira.env`; exit 3 = Jira juga 429 | `bin/jira.sh get PROJ-1` |
 | `housekeeping.sh` | Bersihkan cache build tiap jam (dijalankan launchd, lihat bawah) | otomatis |
 
 Setiap kunci memakai `AGENT_LOCK_PID=$PPID` di perintah yang sama; kunci milik proses yang sudah mati otomatis dianggap bebas.

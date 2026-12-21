@@ -44,6 +44,8 @@ Workflow tidak terikat pada satu platform tiket. "Tiket", "papan kanban", "komen
 
 Di semua skill/agen: "komentar tiket" dan "pindah status" = baris tabel ini untuk platform project. Nama fungsi Jira yang masih tertulis di langkah skill = contoh adapter Jira. Done/tutup issue **tidak pernah** dilakukan agen di platform mana pun.
 
+**Cadangan Jira saat MCP kena rate limit (429):** pakai `"$AGENT_WORKFLOW_DIR/bin/jira.sh"` dengan perintah `get`, `comments`, `transitions`, `search "<JQL>"`, `comment <KODE> <file>`, `transition <KODE> <id>`. Skrip ini memakai API token (Keychain `-s jira-api-token -a <email>`), sedangkan site + email dibaca dari `${AGENT_WORKFLOW_STATE:-~/.agent-workflow}/jira.env`. Belum ada token → berhenti dan tanya user: buat API token di id.atlassian.com, lalu simpan dengan `security add-generic-password -U -s jira-api-token -a <email> -w "$(pbpaste)"` (prompt `-w` tanpa nilai memotong token di 128 karakter). Transisi tetap memakai id dari daftar status project (dicek guard, mode audit hanya boleh baca). `curl`/`wget` langsung ke Atlassian diblokir guard. Kalau `jira.sh` juga 429 (exit 3) → berhenti dan lapor. Komentar ditulis ke file dulu, teks biasa (link otomatis aktif).
+
 ## Platform dokumentasi (cek kedua, sekali per project)
 Semua dokumen yang ditulis agen (laporan validasi, rencana + test case, laporan uji, laporan audit, laporan rilis) disebut **laporan** dan ditulis ke platform dokumentasi yang tercatat di memory project. Pola sama dengan platform tiket.
 
