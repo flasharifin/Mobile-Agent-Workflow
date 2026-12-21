@@ -27,7 +27,7 @@ c=$(jq -r '.hooks.PreToolUse[0].hooks[0].command' "$H2/.claude/settings.json")
 assert_eq 0 "$(echo '{"tool_name":"Read"}' | sh -c "$c" >/dev/null 2>&1; echo $?)" "space path: hook command runs via shell"
 assert_eq "yes" "$([ -d "$H/.agent-workflow/logs" ] && echo yes || echo no)" "logs dir created for launchd plist"
 assert_eq "1" "$(grep -c '^# Agent workflow tiket' "$H/.claude/CLAUDE.md")" "global CLAUDE.md section appended once"
-NEWM='Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__claude_ai_Atlassian__.*'
+NEWM='Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__claude_ai_Atlassian(_MCP)?__.*'
 assert_eq "$NEWM" "$(jq -r '.hooks.PreToolUse[]|select(.hooks[0].command|test("guard.sh"))|.matcher' "$S")" "new install: guard matcher"
 # existing guard entry with the old matcher gets the new one, still once
 H3="$H/home3"; mkdir -p "$H3/.claude"

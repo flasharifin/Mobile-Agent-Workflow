@@ -146,7 +146,7 @@ install_claude() {
     [ -e "$f" ] || continue
     ln -sfn "$f" "$C/agents/$(basename "$f")"; exclude ".claude/agents/$(basename "$f")"
   done
-  merge_hook "$S" PreToolUse 'Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__claude_ai_Atlassian__.*'
+  merge_hook "$S" PreToolUse 'Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__claude_ai_Atlassian(_MCP)?__.*'
   # drop adb uninstall/pm clear soft_deny: guard.sh now blocks them on device locks
   json_apply "$S" 'if .autoMode.soft_deny then .autoMode.soft_deny |= map(select(test("^Bash\\(adb:\\* (uninstall|shell pm clear) \\*\\)$") | not)) else . end'
   if [ "$SCOPE" = global ]; then append_instructions "$C/CLAUDE.md"

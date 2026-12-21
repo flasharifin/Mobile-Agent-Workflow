@@ -500,15 +500,21 @@ check_ticket_cli() {
   return 0
 }
 
-# transitionJiraIssue: only transition ids allowed for the project in ${AGENT_WORKFLOW_STATE:-~/.agent-workflow}/jira-transitions.json
+# transitionJiraIssue (connector v1 and v2): only transition ids allowed for the project in ${AGENT_WORKFLOW_STATE:-~/.agent-workflow}/jira-transitions.json
+# v2 also takes targetStatus {id|name} (name mapped through .names) and transition {name}, which is refused
 check_jira() {
   local cfg=${AGENT_WORKFLOW_STATE:-$HOME/.agent-workflow}/jira-transitions.json
-  local key id proj
+  local key id proj st tn
   key=$(printf '%s' "$input" | "$JQ" -r '.tool_input.issueIdOrKey // empty' 2>/dev/null)
-  id=$(printf '%s' "$input" | "$JQ" -r '.tool_input.transition.id // empty' 2>/dev/null)
+  id=$(printf '%s' "$input" | "$JQ" -r '.tool_input.transition.id // .tool_input.targetStatus.id // empty' 2>/dev/null)
+  st=$(printf '%s' "$input" | "$JQ" -r '.tool_input.targetStatus.name // empty' 2>/dev/null)
+  tn=$(printf '%s' "$input" | "$JQ" -r '.tool_input.transition.name // empty' 2>/dev/null)
   proj=$(printf '%s' "$key" | sed -E 's/-[0-9]+$//')
   "$JQ" -e type "$cfg" >/dev/null 2>&1 || block "config transisi Jira tidak ada/rusak ($cfg). Minta user: jalankan setup transisi."
   "$JQ" -e --arg p "$proj" 'has($p)' "$cfg" >/dev/null 2>&1 || block "project '$proj' belum punya daftar transisi. Minta user: jalankan setup transisi."
+  [ -z "$tn" ] || block "transisi Jira lewat nama ('$tn') tidak diizinkan; pakai transition.id dari daftar allow."
+  [ -z "$st" ] || id=$("$JQ" -r --arg p "$proj" --arg s "$st" \
+    '[.[$p].names // {} | to_entries[] | select((.value | ascii_downcase) == ($s | ascii_downcase)) | .key][0] // "status:" + $s' "$cfg" 2>/dev/null)
   "$JQ" -e --arg p "$proj" --arg i "$id" '.[$p].allow // [] | map(tostring) | index($i) != null' "$cfg" >/dev/null 2>&1 ||
     block "transisi id '$id' untuk $proj tidak diizinkan. Done hanya dipindah kolega; pindahkan hanya ke status yang ada di daftar allow."
 }
@@ -558,11 +564,17 @@ case $tool in
   Bash) check_Bash;;
   Edit|Write|MultiEdit|NotebookEdit) check_edit;;
   apply_patch) check_patch;;
-  mcp__claude_ai_Atlassian__*)
+  mcp__claude_ai_Atlassian__*|mcp__claude_ai_Atlassian_MCP__*)
     if [ -n "$AUDIT" ]; then
-      case $tool in *__create*|*__edit*|*__add*|*__update*|*__transition*) audit_block "$tool";; esac
-    elif [ "$tool" = mcp__claude_ai_Atlassian__transitionJiraIssue ]; then
-      check_jira
+      case $tool in *__create*|*__edit*|*__add*|*__update*|*__transition*|*__executeWrite|*__executeDestructive|*__upload*|*__delete*) audit_block "$tool";; esac
+    else
+      case $tool in
+        *__transitionJiraIssue) check_jira;;
+        *__executeWrite|*__executeDestructive)
+          # discovered operations would skip check_jira's allowlist
+          printf '%s' "$input" | "$JQ" -r '.tool_input.name // empty' 2>/dev/null | grep -qi transition &&
+            block "transisi Jira lewat $tool tidak diizinkan; pakai transitionJiraIssue dengan id dari daftar allow.";;
+      esac
     fi;;
 esac
 exit 0

@@ -42,6 +42,28 @@ jira 2 PROJ-5 '{"id":"41"}'; grep -q "Done hanya dipindah kolega" "$T/err"; asse
 jira 2 AB2-15 '{"id":"31"}'
 jira 2 NOPE-1 '{"id":"21"}'; grep -q "jalankan setup transisi" "$T/err"; assert_eq 0 $? "msg setup"
 jira 2 PROJ-5 '{}'
+# connector v2 (mcp__claude_ai_Atlassian_MCP__): same allowlist; targetStatus by name/id; transition by name blocked
+jira2() { # expected key input-json
+  local j; j=$(jq -cn --arg k "$2" --argjson i "$3" '{tool_name:"mcp__claude_ai_Atlassian_MCP__transitionJiraIssue",tool_input:({cloudId:"c",issueIdOrKey:$k}+$i),cwd:"/"}')
+  assert_eq "$1" "$(run "$j")" "[$1] jira v2 $2 $3"
+}
+jira2 0 PROJ-5 '{"transition":{"id":"21"}}'
+jira2 2 PROJ-5 '{"transition":{"id":"41"}}'
+jira2 0 PROJ-5 '{"targetStatus":{"name":"Ready To Review"}}'
+jira2 0 PROJ-5 '{"targetStatus":{"name":"in progress"}}'
+jira2 2 PROJ-5 '{"targetStatus":{"name":"Done"}}'; grep -q "Done hanya dipindah kolega" "$T/err"; assert_eq 0 $? "msg v2 Done"
+jira2 0 PROJ-5 '{"targetStatus":{"id":"31"}}'
+jira2 2 PROJ-5 '{"targetStatus":{"id":"41"}}'
+jira2 2 PROJ-5 '{"transition":{"name":"Start Progress"}}'
+jira2 2 PROJ-5 '{"assignToBacklog":true}'
+jira2 2 NOPE-1 '{"transition":{"id":"21"}}'
+ex() { # expected tool op-name
+  assert_eq "$1" "$(run "$(jq -cn --arg t "$2" --arg n "$3" '{tool_name:$t,tool_input:{cloudId:"c",name:$n,inputs:{issueIdOrKey:"PROJ-5"}},cwd:"/"}')")" "[$1] $2 $3"
+}
+ex 2 mcp__claude_ai_Atlassian_MCP__executeWrite transitionJiraIssue
+ex 2 mcp__claude_ai_Atlassian_MCP__executeDestructive transitionJiraIssue
+ex 0 mcp__claude_ai_Atlassian_MCP__executeWrite addWorklogToJiraIssue
+ex 0 mcp__claude_ai_Atlassian_MCP__executeRead getTransitionsForJiraIssue
 echo 'bukan json' > "$T/st/jira-transitions.json"
 jira 2 PROJ-5 '{"id":"21"}'; grep -q "jalankan setup transisi" "$T/err"; assert_eq 0 $? "invalid config msg"
 rm "$T/st/jira-transitions.json"

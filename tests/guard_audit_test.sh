@@ -75,6 +75,12 @@ for t in addCommentToJiraIssue createJiraIssue editJiraIssue transitionJiraIssue
 done
 tool_check 0 mcp__claude_ai_Atlassian__getJiraIssue '{"issueIdOrKey":"PROJ-1"}'
 tool_check 0 mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql '{"jql":"x"}'
+for t in addOrEditJiraIssueComment createJiraIssue editJiraIssue transitionJiraIssue executeWrite executeDestructive updateConfluenceContent; do
+  tool_check 2 "mcp__claude_ai_Atlassian_MCP__$t" '{"issueIdOrKey":"PROJ-1"}'
+done
+for t in getJiraIssue listJiraIssueComments searchJiraIssuesUsingJql executeRead discover; do
+  tool_check 0 "mcp__claude_ai_Atlassian_MCP__$t" '{"issueIdOrKey":"PROJ-1"}'
+done
 
 # marker file for an ancestor pid (this test shell) turns audit on without env
 mkdir -p "$T/st/audit"; : > "$T/st/audit/$$"
