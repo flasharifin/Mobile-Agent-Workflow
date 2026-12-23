@@ -52,12 +52,14 @@ Agen hanya merge PR tiket ke `<protected>` bila **semua** syarat ini lolos; gaga
 
 | Syarat | Cara cek |
 |---|---|
-| Tiket Done dan punya PR/MR | Tiket + `gh pr list` / `glab mr list` |
+| Tiket **siap**: Done, atau Ready To Review + izin merge QA (bawah); punya PR/MR | Tiket + komentar + `gh pr list` / `glab mr list` |
 | PR/MR approved | `gh pr view` / `glab mr view` |
 | CI hijau | status check PR/MR |
 | Isi diff sesuai tiket | baca diff vs AC; `manifest-check.sh <base> <head> KODE...` bila perlu |
 | Matriks env live **Sesuai kontrak** | cek ulang di server live (method aman) |
 
+- **Izin merge QA**: komentar manusia (bukan akun agen) setelah komentar agen terakhir yang menyebut merge untuk nomor PR/MR tiket itu, mis. "silakan merge MR !63". Izin berlaku per PR/MR yang disebut (satu komentar bisa untuk beberapa repo); PR/MR yang tidak disebut tidak ikut. Ada komentar manusia sesudahnya yang menyebut masalah/menolak → berhenti dan tanya, jangan merge. Catatan bersyarat QA (mis. "pastikan ikut build gabungan") tidak menahan merge, tapi ditulis di ringkasan dan komentar tiket.
+- Setelah merge, status tiket tidak diubah (tetap Ready To Review bila belum Done).
 - Strategi merge sesuai memory project (squash atau merge commit); tracing rilis mendukung keduanya.
 - Merge PR rilis ke `<primary>` bukan wewenang agen (lihat bawah).
 
@@ -72,12 +74,12 @@ flowchart LR
 - Pakai merge commit untuk PR rilis, **bukan squash**, supaya `<primary>` tetap terkandung di `<protected>`. Upstream hanya squash → berhenti dan tanya.
 - PR rilis dibuat dari branch upstream `<protected>` tanpa push: `gh pr create --repo <upstream> --base <primary> --head <protected>` / `glab mr create`. **Di-merge manusia**, tidak pernah oleh agen.
 - Tracing perubahan: `$AGENT_WORKFLOW_DIR/bin/release-trace.sh <primary-ref> <protected-ref> PROJ ...` (TSV sha7/pr/kode/author/subject). Exit 0 = semua terlacak. Exit 1 = ada baris tak terlacak → tandai di laporan. Exit 2 = salah pakai/ref tidak ada. Exit 3 = `<primary>` bukan leluhur `<protected>` (hotfix belum di-back-merge) → berhenti dan tanya.
-- Cek isi: dari TSV `release-trace.sh` (kolom kode), semua tiket harus Done; baris tak terlacak ditandai. Baris PR revert (`revert: <KODE> keluar dari rilis ...`) beserta pasangan revert-dari-revert-nya dicatat sebagai "dikeluarkan", bukan isi rilis.
+- Cek isi: dari TSV `release-trace.sh` (kolom kode), semua tiket harus **siap** (Done, atau izin merge QA, lihat Merge PR tiket); baris tak terlacak ditandai. Baris PR revert (`revert: <KODE> keluar dari rilis ...`) beserta pasangan revert-dari-revert-nya dicatat sebagai "dikeluarkan", bukan isi rilis.
 - Regresi penuh suite di build beta dari `<sha-rilis>` sebelum user ditanya; smoke live (flow `smoke-live`, baca saja) setelah build live dan sebelum izin upload produksi.
 - Build live dari `<sha-rilis>` (head `<protected>` saat tracing, dicatat di laporan dan PR rilis; worktree sementara, kunci `build:heavy`): Android `.aab`, iOS TestFlight. Upload ke store produksi tetap izin eksplisit per upload. Catatan rilis menyebut server + base URL API live.
 - Setelah PR rilis merged oleh manusia: tag beranotasi `vX.Y.Z` di commit merge, push ke `upstream` dan `origin`. Tag tidak pernah ditimpa.
 - **Keluarkan tiket dari rilis**: PR revert ke `<protected>` dari branch `revert/<KODE>-<n>` di downstream (`<n>` = nomor urut, mulai 1, naik tiap kali tiket yang sama dikeluarkan lagi), judul `revert: <KODE> keluar dari rilis vX.Y.Z`; merge PR revert hanya setelah user bilang "ya" (lalu aturan merge PR tiket). Tracing diulang setelah ter-merge. Agen mengomentari tiket itu: dikeluarkan dari vX.Y.Z + link PR revert.
-- Tiket itu Done lagi → buat PR **revert dari revert** (branch `unrevert/<KODE>-<n>`, `<n>` sama dengan revert terakhir) dulu sebelum dihitung masuk rilis berikutnya. Lewati bila PR merged `unrevert/<KODE>-<n>` untuk `<n>` tertinggi sudah ada.
+- Tiket itu siap lagi (Done, atau izin merge QA baru yang dibuat setelah PR revert) → buat PR **revert dari revert** (branch `unrevert/<KODE>-<n>`, `<n>` sama dengan revert terakhir) dulu sebelum dihitung masuk rilis berikutnya. Lewati bila PR merged `unrevert/<KODE>-<n>` untuk `<n>` tertinggi sudah ada.
 - Hotfix: sementara manual dengan bertanya (`--hotfix` belum ada). Dua fix bentrok → berhenti dan tanya.
 
 ## Tiket setelah rilis

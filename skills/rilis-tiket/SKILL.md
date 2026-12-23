@@ -10,7 +10,7 @@ Baca dulu (jangan disalin ke sini): `~/.agent-workflow/repo/skills/_shared/rules
 ```mermaid
 flowchart LR
   T[Tiket + feedback QA terakhir] --> D{Keadaan}
-  D -- Done + PR/MR --> A[Audit] --> M[Izin ya] --> G[Merge PR tiket]
+  D -- Siap + PR/MR --> A[Audit] --> M[Izin ya] --> G[Merge PR tiket]
   D -- Ditolak --> R[Izin user] --> O[Todo + komentar]
   D -- Minta build --> B[Sinkron dokumen + Matriks env] --> V[Build variant + komentar]
   D -- Tanpa feedback --> N[Lapor saja]
@@ -23,12 +23,13 @@ flowchart LR
    | Keadaan | Tindakan |
    |---|---|
    | Ditolak QA | 3a |
-   | Positif, belum Done, QA minta build variant lain (Beta/Prod) | 3b |
-   | Done + punya PR/MR | 3c |
-   | Positif tanpa permintaan build (belum Done) | Lapor saja, tanpa tindakan |
+   | Positif, belum siap, QA minta build variant lain (Beta/Prod) | 3b |
+   | Siap (Done, atau izin merge QA: `build-release.md` → Merge PR tiket) + punya PR/MR belum merged | 3c |
+   | PR/MR tiket sudah merged | Lapor saja, tanpa tindakan |
+   | Positif tanpa izin merge dan tanpa permintaan build (belum Done) | Lapor saja, tanpa tindakan |
    | Tidak ada feedback QA | Lapor, tidak ada tindakan |
 
-   Beberapa keadaan sekaligus → urutan **Done > ditolak > minta build**. Feedback saling bertentangan → tanya user, jangan menebak.
+   Beberapa keadaan sekaligus → urutan **siap > ditolak > minta build**. Feedback saling bertentangan → tanya user, jangan menebak.
 3. **Tindakan:**
    - **3a Ditolak:** ringkas arahan QA (apa yang ditolak, dari siapa, di mana). Minta izin user; "ya" → pindah status ke **Todo** (adapter platform, id/label dari daftar status project) + komentar ringkasan arahan (baris pertama link PR/MR bila ada). Putaran berikutnya lewat `/validate-tiket` (validasi ulang) lalu `/develop-tiket`. Tidak jawab ya → tidak ada perubahan.
    - **3b Minta build:**
@@ -36,9 +37,9 @@ flowchart LR
      2. **Cek ulang Matriks env** untuk server tujuan (method aman saja, seperti `/develop-tiket` langkah 3; tanpa fuzzing, tanpa menulis data). Endpoint **Belum ada** / **Beda kontrak** di server tujuan → berhenti dan tanya.
      3. Pastikan isi tiket ada di build itu (branch/PR tiket; tidak ada → tanya). Build variant yang diminta di worktree tiket `<repo>-<nomor>` (sejajar checkout domain). Sudah dihapus → `git fetch origin`, lalu buat ulang sejajar checkout domain (`rules.md` → Workspace & worktree): branch lokal `<jenis>/<KODE>` sudah ada → worktree di branch itu (tanpa `-b`), lalu `git -C <worktree> merge --ff-only origin/<branch tiket>` (tidak bisa fast-forward → berhenti dan tanya); belum ada lokal → buat dengan `-b <jenis>/<KODE> origin/<branch tiket>`. Build (`build-release.md`: nomor build, upload; antre `build:heavy`); hapus lagi setelah build bila `git status --porcelain` kosong dan sudah di-push (tanpa `--force`). **Prod: izin eksplisit** dulu.
      4. Catatan rilis dan komentar tiket (baris pertama link laporan/build) menyebut **nama server + base URL API** build itu, tanpa kredensial.
-   - **3c Done:** audit sesuai tabel `build-release.md` → Merge PR tiket (approved, CI hijau, diff sesuai tiket, Matriks env live **Sesuai kontrak**).
+   - **3c Siap:** audit sesuai tabel `build-release.md` → Merge PR tiket (approved, CI hijau, diff sesuai tiket, Matriks env live **Sesuai kontrak**).
      - Cek PR revert: `gh pr list --repo <upstream> --state merged --limit 200 --json headRefName --jq '.[].headRefName' | grep -E '^(un)?revert/<KODE>-[0-9]+$'` (GitLab: `glab mr list --merged -F json` lalu `source_branch` dengan filter yang sama), ambil nomor urut `<n>` tertinggi dari branch `revert/<KODE>-<n>`. Ada, dan belum ada PR merged dari `unrevert/<KODE>-<n>` dengan `<n>` yang sama → buat PR **revert dari revert** (branch `unrevert/<KODE>-<n>`; aturan di `build-release.md` → Rilis) dan merge setelah "ya"; baru PR tiket. Sudah ada pasangannya → lewati.
-     - Lolos → minta "ya" user, lalu merge: `gh pr merge <n> --repo <upstream> --squash|--merge` / `glab mr merge <n>`, strategi dari memory; belum tercatat → tanya, jangan menebak. Gagal satu syarat → lapor + saran, tidak merge. Komentar tiket (link PR + commit merge).
+     - Lolos → minta "ya" user, lalu merge: `gh pr merge <n> --repo <upstream> --squash|--merge` / `glab mr merge <n>`, strategi dari memory; belum tercatat → tanya, jangan menebak. Gagal satu syarat → lapor + saran, tidak merge. Komentar tiket (link PR + commit merge, plus catatan bersyarat QA bila ada); status tiket tidak diubah.
 4. **Ringkasan** ke user:
    | KODE | Feedback | Tindakan | Build/PR | Status |
    |---|---|---|---|---|
