@@ -114,7 +114,7 @@ Dokumen `Perubahan rilis vX.Y.Z` (folder `docs/` → `docs/rilis/vX.Y.Z.md` di b
 | KODE | Ringkasan | Branch | PR/MR | Programmer | Status tiket |
 |---|---|---|---|---|---|
 
-4. Commit tak terlacak (tanpa tiket) dan tiket belum Done: ditandai.
+4. Commit tak terlacak (tanpa tiket) dan tiket belum siap (bukan Done dan tanpa izin merge QA): ditandai.
 5. Matriks env live untuk endpoint semua tiket.
 6. Regresi penuh di beta (`<sha-rilis>`, build beta + base URL API beta): tabel flow → Lulus/Gagal/Tertahan → tiket terkait; screenshot flow gagal.
 7. Rekomendasi agen.
