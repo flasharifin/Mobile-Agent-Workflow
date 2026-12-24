@@ -31,6 +31,15 @@ grep -q 'Halo Kak' "$T/args"; assert_eq 0 $? "comment body sent"
 
 "$J" search 'project = PROJ' 5 >/dev/null; grep -q '/rest/api/3/search/jql' "$T/args"; assert_eq 0 $? "search url"
 
+printf 'png' > "$T/a.png"
+STUB_BODY='[{"id":"9","filename":"a.png","size":3}]' "$J" attach PROJ-5 "$T/a.png" > "$T/o"; assert_eq 0 $? "attach exit 0"
+grep -q '/rest/api/2/issue/PROJ-5/attachments' "$T/args"; assert_eq 0 $? "attach url"
+grep -q 'X-Atlassian-Token: no-check' "$T/args"; assert_eq 0 $? "attach xsrf header"
+grep -q "file=@$T/a.png" "$T/args"; assert_eq 0 $? "attach sends file"
+grep -q 'Content-Type: application/json' "$T/args"; assert_eq 1 $? "attach not json"
+assert_eq "a.png" "$(jq -r '.[0].filename' "$T/o")" "attach prints filename"
+"$J" attach PROJ-5 "$T/nope.png" >/dev/null 2>&1; assert_eq 2 $? "attach missing file -> 2"
+
 STUB_CODE=429 "$J" get PROJ-5 >/dev/null 2>"$T/e"; assert_eq 3 $? "429 -> exit 3"
 grep -q 429 "$T/e"; assert_eq 0 $? "429 message"
 STUB_CODE=404 "$J" get PROJ-5 >/dev/null 2>&1; assert_eq 1 $? "404 -> exit 1"

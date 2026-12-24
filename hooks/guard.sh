@@ -524,7 +524,7 @@ check_jira() {
 # bin/jira.sh (Jira REST with an API token): transitions go through check_jira's allowlist; writes blocked in audit mode
 check_jira_sh() { # args after jira.sh
   case ${1:-} in
-    comment|transition) [ -z "$AUDIT" ] || audit_block "jira.sh $1";;
+    comment|transition|attach) [ -z "$AUDIT" ] || audit_block "jira.sh $1";;
   esac
   [ "${1:-}" = transition ] || return 0
   local input  # check_jira reads $input

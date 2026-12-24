@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: jira.sh get KEY | comments KEY | transitions KEY | search JQL [max] | comment KEY FILE|- | transition KEY ID
+# Usage: jira.sh get KEY | comments KEY | transitions KEY | search JQL [max] | comment KEY FILE|- | transition KEY ID | attach KEY FILE...
 # Jira REST with an API token: fallback for when the Atlassian MCP is rate-limited (429).
 # Site + email: env JIRA_SITE / JIRA_EMAIL, else ${AGENT_WORKFLOW_STATE:-~/.agent-workflow}/jira.env (same keys).
 # Token: env JIRA_TOKEN, else macOS Keychain `-s jira-api-token -a $JIRA_EMAIL`; sent to curl on stdin, never argv.
@@ -14,10 +14,10 @@ cfg=${AGENT_WORKFLOW_STATE:-$HOME/.agent-workflow}/jira.env
   { echo "token tidak ada di Keychain (jira-api-token / $JIRA_EMAIL)" >&2; exit 2; }
 
 body=$(mktemp); trap 'rm -f "$body"' EXIT
-req() { # method path [json]
+req() { # method path [json] [extra curl args...]
   local code
   code=$(printf 'user = "%s:%s"\n' "$JIRA_EMAIL" "$JIRA_TOKEN" |
-    curl -s -K - -X "$1" -H 'Accept: application/json' ${3:+-H 'Content-Type: application/json' --data "$3"} \
+    curl -s -K - -X "$1" -H 'Accept: application/json' ${3:+-H 'Content-Type: application/json' --data "$3"} "${@:4}" \
       -o "$body" -w '%{http_code}' "https://$JIRA_SITE$2")
   case $code in
     2??) return 0;;
@@ -51,5 +51,10 @@ case $cmd in
   transition) [ -n "$key" ] && [ -n "${3:-}" ] || usage
     req POST "/rest/api/2/issue/$key/transitions" "$(jq -cn --arg i "$3" '{transition:{id:$i}}')"
     echo "{\"key\":\"$key\",\"transition\":\"$3\"}";;
+  attach) [ -n "$key" ] && [ -n "${3:-}" ] || usage
+    # comment text then embeds each file by name: !TC1-01.png|thumbnail!
+    files=(); for f in "${@:3}"; do [ -f "$f" ] || { echo "file tidak ada: $f" >&2; exit 2; }; files+=(-F "file=@$f"); done
+    req POST "/rest/api/2/issue/$key/attachments" "" -H 'X-Atlassian-Token: no-check' "${files[@]}"
+    jq '[.[] | {id, filename, size}]' "$body";;
   *) usage;;
 esac
