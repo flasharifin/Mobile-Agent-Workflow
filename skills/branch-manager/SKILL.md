@@ -13,7 +13,7 @@ flowchart LR
   C --> RG[Regresi penuh di build beta] --> D[Laporan rilis + komentar tiket] --> P[PR rilis] --> Q{User}
   Q -- Tolak --> S[Berhenti]
   Q -- Keluarkan tiket X --> R[PR revert] --> F
-  Q -- Konfirmasi --> B[Build live] --> SM[Smoke live] --> W[Manusia merge PR rilis] --> G[Tag vX.Y.Z] --> U[Perbarui laporan + tiket]
+  Q -- Konfirmasi --> B[Build live] --> SM[Smoke live] --> W[Manusia merge PR rilis] --> G[Tag vX.Y.Z] --> UP[Upload produksi] --> U[Perbarui laporan + tiket]
 ```
 
 ## Langkah
@@ -39,13 +39,14 @@ flowchart LR
 - **Keluarkan tiket X** (dari rekomendasi atau permintaan user) → PR revert sesuai `build-release.md` → Rilis: branch `revert/<KODE-X>-<n>` di downstream (`<n>` = nomor urut berikutnya; cek PR `revert/<KODE-X>-*` yang sudah ada) dari `upstream/<protected>`, `git revert -m 1 <merge commit>` (atau commit squash-nya), push ke `origin`, PR ke `<protected>` berjudul `revert: <KODE-X> keluar dari rilis vX.Y.Z`. Merge PR revert hanya setelah "ya" (aturan Merge PR tiket). Komentar di tiket X: dikeluarkan dari vX.Y.Z + link PR revert. Lalu **ulang dari langkah 1**.
 - **Konfirmasi** (atau rekomendasi sudah dijalankan dan tracing bersih) → langkah 9.
 
-9. **Build live** tepat dari `<sha-rilis>` di worktree rilis dari langkah 5b (sudah dihapus → buat ulang dengan perintah yang sama; `rules.md` → Workspace & worktree). Ada PR revert yang ter-merge sejak regresi (sha-rilis berubah) → regresi 5b diulang dulu. `upstream/<protected>` sudah maju dari `<sha-rilis>` → lapor dan ulang dari langkah 1 (jangan build commit yang belum dilacak). Kunci `build:heavy` (`devices.md` → Build berat), build Android `.aab` + iOS TestFlight versi produksi (`build-release.md` → Nomor build, Upload). Upload build produksi (Play production/`.aab` ke store, TestFlight untuk rilis App Store) butuh **izin eksplisit user per upload**. Catatan rilis menyebut nama server + base URL API live (tanpa kredensial). Lepas kunci.
-9b. **Smoke live** sebelum minta izin upload produksi: QA (`qa.md`, mode smoke live) memasang build live variant di device (Android: APK universal dari `.aab` lewat `bundletool build-apks --mode=universal`; iOS: scheme live yang sama ke device/simulator) dan menjalankan flow `smoke-live` saja (baca saja, tanpa menulis data). Gagal → jangan minta izin upload; lapor + rekomendasi, tanya user. Lalu hapus worktree (`git -C <checkout> worktree remove ../<repo>-rilis-vX.Y.Z`).
+9. **Build live** tepat dari `<sha-rilis>` di worktree rilis dari langkah 5b (sudah dihapus → buat ulang dengan perintah yang sama; `rules.md` → Workspace & worktree). Ada PR revert yang ter-merge sejak regresi (sha-rilis berubah) → regresi 5b diulang dulu. `upstream/<protected>` sudah maju dari `<sha-rilis>` → lapor dan ulang dari langkah 1 (jangan build commit yang belum dilacak). Kunci `build:heavy` (`devices.md` → Build berat), build Android `.aab` + iOS archive/IPA versi produksi (`build-release.md` → Nomor build), **belum di-upload**: upload baru di langkah 10b, setelah PR rilis di-merge dan di-tag. Artefak disimpan di luar worktree rilis (mis. `release-builds/`). Catatan rilis menyebut nama server + base URL API live (tanpa kredensial). Lepas kunci.
+9b. **Smoke live** sebelum PR rilis di-merge: QA (`qa.md`, mode smoke live) memasang build live variant di device (Android: APK universal dari `.aab` lewat `bundletool build-apks --mode=universal`; iOS: scheme live yang sama ke device/simulator) dan menjalankan flow `smoke-live` saja (baca saja, tanpa menulis data). Gagal → lapor + rekomendasi (PR rilis jangan di-merge), tanya user. Lulus → kabari user bahwa PR rilis siap di-merge Release Manager. Lalu hapus worktree (`git -C <checkout> worktree remove ../<repo>-rilis-vX.Y.Z`).
 10. **Tunggu merge oleh manusia (Release Manager):** cek `gh pr view <N> --repo <upstream> --json state,mergeCommit` (merge commit: `--jq .mergeCommit.oid`) / `glab mr view <N>`. Belum merged → ingatkan user, berhenti (jalankan lagi nanti; langkah yang sudah selesai dilewati). Merged → `git fetch upstream`, `git rev-list --parents -n1 <mergeCommit>`: tanpa parent kedua (squash) → lapor dan tanya sebelum tag; parent kedua ≠ `<sha-rilis>` (ada commit baru ikut masuk) → lapor, ulang tracing dari langkah 1 sebelum tag; sama → tag beranotasi `git tag -a vX.Y.Z <merge commit> -m "Rilis vX.Y.Z"`, push ke `upstream` dan `origin`.
+10b. **Upload produksi** (baru setelah tag): artefak langkah 9 dari `<sha-rilis>` (= parent kedua merge commit, jadi isinya sama dengan tag). Upload yang dikerjakan agen (iOS ke App Store Connect/TestFlight, Play production manual) butuh **izin eksplisit user per upload**. Project yang CI-nya upload otomatis saat merge ke `<primary>` (memory project, mis. Android ke Play) → jangan upload manual; cukup pantau pipeline dan catat hasilnya. iOS: setelah build masuk App Store Connect, user memilih build di versi itu lalu Submit for Review.
 11. **Perbarui dokumen + komentar** di `KODE-TIKET`: build (nomor + server API), link PR rilis, tag.
 
 Ringkasan ke user:
-| Versi | Perubahan | Tak terlacak / belum Done | Regresi beta | Smoke live | PR rilis | Build | Tag |
+| Versi | Perubahan | Tak terlacak / belum Done | Regresi beta | Smoke live | PR rilis | Tag | Upload |
 |---|---|---|---|---|---|---|---|
 
 **Larangan:** agen tidak pernah merge PR rilis, push branch ke `upstream`, menimpa tag, atau memindah tiket ke Done.
@@ -55,4 +56,4 @@ Ringkasan ke user:
 - `release-trace.sh` exit 3 → back-merge hotfix dulu (manusia); jangan membuat PR rilis.
 - Regresi/smoke tidak bisa jalan (device/akun uji tidak ada) → tulis Tertahan + alasan di laporan dan rekomendasi; jangan dianggap lulus.
 - Build terhenti/dibatalkan → lepas kunci `build:heavy` (`release build:heavy <owner>`) dan hapus worktree rilis sebelum lapor.
-- Tidak ada merge PR revert, upload produksi, atau tag tanpa jawaban yang diminta di atas.
+- Tidak ada merge PR revert, upload produksi, atau tag tanpa jawaban yang diminta di atas. Upload produksi tidak pernah sebelum PR rilis merged dan tag dibuat.
